@@ -10,6 +10,7 @@ import asyncio
 from datetime import date, datetime
 import pytz
 from aiohttp import web
+import os
 from database.ia_filterdb import Media, Media2
 from database.users_chats_db import db
 from info import *
@@ -43,6 +44,7 @@ async def dreamxbotz_start():
     bot_info = await dreamxbotz.get_me()
     dreamxbotz.username = bot_info.username
     await initialize_clients()
+    
     for name in files:
         with open(name) as a:
             patt = Path(a.name)
@@ -54,41 +56,49 @@ async def dreamxbotz_start():
             spec.loader.exec_module(load)
             sys.modules["plugins." + plugin_name] = load
             print("DreamxBotz Imported => " + plugin_name)
+            
     if ON_HEROKU:
         asyncio.create_task(ping_server()) 
+        
     b_users, b_chats = await db.get_banned()
     temp.BANNED_USERS = b_users
     temp.BANNED_CHATS = b_chats
     await Media.ensure_indexes()
+    
     if MULTIPLE_DB:
         await Media2.ensure_indexes()
         print("Multiple Database Mode On. Now Files Will Be Save In Second DB If First DB Is Full")
     else:
         print("Single DB Mode On ! Files Will Be Save In First Database")
+        
     me = await dreamxbotz.get_me()
     temp.ME = me.id
     temp.U_NAME = me.username
     temp.B_NAME = me.first_name
     temp.B_LINK = me.mention
     dreamxbotz.username = '@' + me.username
+    
     dreamxbotz.loop.create_task(check_expired_premium(dreamxbotz))
     logging.info(f"{me.first_name} with Pyrogram v{__version__} (Layer {layer}) started on {me.username}.")
     logging.info(LOG_STR)
     logging.info(script.LOGO)
+    
     tz = pytz.timezone('Asia/Kolkata')
     today = date.today()
     now = datetime.now(tz)
     time = now.strftime("%H:%M:%S %p")
     #await dreamxbotz.send_message(chat_id=LOG_CHANNEL, text=script.RESTART_TXT.format(temp.B_LINK, today, time))
-    from aiohttp import web
-import os
-app = web.Application()
-runner = web.AppRunner(app)
-await runner.setup()
-port = int(os.environ.get("PORT", 8080))
-site = web.TCPSite(runner, "0.0.0.0", port)
-await site.start() # This is the crucial line that opens the port!
-await idle()
+    
+    # --- WEB SERVER SETUP (Moved inside the function and indented) ---
+    app = web.Application()
+    runner = web.AppRunner(app)
+    await runner.setup()
+    port = int(os.environ.get("PORT", 8080))
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start() 
+    # -----------------------------------------------------------------
+
+    await idle()
     
 if __name__ == '__main__':
     loop = asyncio.get_event_loop()
