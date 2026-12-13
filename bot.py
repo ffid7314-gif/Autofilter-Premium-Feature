@@ -80,11 +80,14 @@ async def dreamxbotz_start():
     now = datetime.now(tz)
     time = now.strftime("%H:%M:%S %p")
     #await dreamxbotz.send_message(chat_id=LOG_CHANNEL, text=script.RESTART_TXT.format(temp.B_LINK, today, time))
-    app = web.AppRunner(await web_server())
-    await app.setup()
-    bind_address = "0.0.0.0"
-    await web.TCPSite(app, bind_address, int(os.environ.get("PORT", 8080)))
-    dreamxbotz.loop.create_task(keep_alive())
+    from aiohttp import web
+import os
+app = web.Application()
+runner = web.AppRunner(app)
+await runner.setup()
+port = int(os.environ.get("PORT", 8080))
+site = web.TCPSite(runner, "0.0.0.0", port)
+await site.start() # This is the crucial line that opens the port!
     await idle()
     
 if __name__ == '__main__':
