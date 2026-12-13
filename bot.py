@@ -89,14 +89,18 @@ async def dreamxbotz_start():
     time = now.strftime("%H:%M:%S %p")
     #await dreamxbotz.send_message(chat_id=LOG_CHANNEL, text=script.RESTART_TXT.format(temp.B_LINK, today, time))
     
-    # --- WEB SERVER SETUP (Moved inside the function and indented) ---
+    # --- WEB SERVER SETUP ---
+    async def web_server_handler(request):
+        return web.Response(text="Bot is Alive!")
+
     app = web.Application()
+    app.router.add_get('/', web_server_handler) # <-- THIS IS THE MISSING LINE
     runner = web.AppRunner(app)
     await runner.setup()
     port = int(os.environ.get("PORT", 8080))
     site = web.TCPSite(runner, "0.0.0.0", port)
-    await site.start() 
-    # -----------------------------------------------------------------
+    await site.start()
+    # ------------------------
 
     await idle()
     
