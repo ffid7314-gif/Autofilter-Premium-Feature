@@ -106,7 +106,7 @@ TUTORIAL_3 = environ.get("TUTORIAL_3", "https://t.me/technokrrish")   # Third tu
 
 # Verification (Must Fill All Veriables. Else You Got Error
 SHORTENER_API = environ.get("SHORTENER_API", "tz_6882d58fef718596bee1b7502225a5b9") # Shortener API key
-SHORTENER_WEBSITE = environ.get("SHORTENER_WEBSITE", "teleziplink-nit5pskzh-ffid7314-2411s-projects.vercel.app") # Shortener website
+SHORTENER_WEBSITE = environ.get("SHORTENER_WEBSITE", "teleziplink-nine.vercel.app") # Shortener website
 
 SHORTENER_API2 = environ.get("SHORTENER_API2", "yei5ei5eie6id6d")  # Shortener API key for second website
 SHORTENER_WEBSITE2 = environ.get("SHORTENER_WEBSITE2", "Shortner_Website_Url") # Shortener website for second website
@@ -114,8 +114,8 @@ SHORTENER_WEBSITE2 = environ.get("SHORTENER_WEBSITE2", "Shortner_Website_Url") #
 SHORTENER_API3 = environ.get("SHORTENER_API3", "5353e68e866ee")  
 SHORTENER_WEBSITE3 = environ.get("SHORTENER_WEBSITE3", "Shortner_Website_Url") # Shortener website for third website
 
-TWO_VERIFY_GAP = int(environ.get('TWO_VERIFY_GAP', "1200")) # Time gap for two-step verification in seconds (default: 20 minutes)
-THREE_VERIFY_GAP = int(environ.get('THREE_VERIFY_GAP', "54000"))    
+TWO_VERIFY_GAP = int(environ.get('TWO_VERIFY_GAP', "0")) # Changed to 0 for every file verification
+THREE_VERIFY_GAP = int(environ.get('THREE_VERIFY_GAP', "0")) # Changed to 0 for every file verification
 
 # ============================
 # Channel & Group Links Configuration
