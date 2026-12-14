@@ -13,8 +13,7 @@ from typing import List
 from database.users_chats_db import db
 from bs4 import BeautifulSoup
 import requests
-import aiohttp  # Added for custom API request
-# from shortzy import Shortzy (Removed, no longer needed)
+from shortzy import Shortzy
 
 from plugins.Dreamxfutures.Imdbposter import get_movie_detailsx
 
@@ -87,6 +86,7 @@ async def is_subscribed(bot, user_id, fsub_channels):
     
     async def check_channel(channel_id):
         try:
+            # No need to get chat object separately
             await bot.get_chat_member(channel_id, user_id)
         except UserNotParticipant:
             try:
@@ -202,6 +202,7 @@ async def add_name_to_db(filename):
     """
     Helper function to add a filename to the database.
     """
+    
     return await db.add_name(filename) 
 
 async def get_poster(query, bulk=False, id=False, file=None):
@@ -301,8 +302,10 @@ async def get_posterx(query, bulk=False, id=False, file=None):
     and formats the output to be compatible with the original get_poster function.
     """
     if not id:
+        # The get_movie_detailsx function handles searching by query string.
         details = await get_movie_detailsx(query, file=file)
     else:
+        # Assumes the 'id' is a TMDB ID or IMDb ID that get_movie_detailsx can handle.
         details = await get_movie_detailsx(query, id=True)
 
     if not details or details.get("error"):
@@ -318,6 +321,8 @@ async def get_posterx(query, bulk=False, id=False, file=None):
     if plot and len(plot) > 800:
         plot = plot[0:800] + "..."
 
+    # --- Mapping TMDB keys to the original IMDb key format ---
+
     def list_to_str(val):
         if isinstance(val, list):
             return ", ".join(str(x) for x in val if x)
@@ -326,7 +331,7 @@ async def get_posterx(query, bulk=False, id=False, file=None):
     return {
         'title': details.get('title'),
         'votes': details.get('votes'),
-        "aka": None,
+        "aka": None,  # Not typically provided by TMDB in this format
         "seasons": details.get('seasons'),
         "box_office": details.get('box_office'),
         'localized_title': details.get('localized_title'),
@@ -342,7 +347,7 @@ async def get_posterx(query, bulk=False, id=False, file=None):
         "producer": list_to_str(details.get("producer")),
         "composer": list_to_str(details.get("composer")),
         "cinematographer": list_to_str(details.get("cinematographer")),
-        "music_team": None,
+        "music_team": None, # Not provided by the TMDB API wrapper
         "distributors": list_to_str(details.get("distributors")),
         'release_date': details.get('release_date'),
         'year': details.get('year'),
@@ -367,12 +372,8 @@ async def search_gagala(text):
     titles = soup.find_all( 'h3' )
     return [title.getText() for title in titles]
 
-# ==========================================================
-# UPDATED SHORTLINK FUNCTION FOR YOUR CUSTOM VERCEL API
-# ==========================================================
 async def get_shortlink(link, grp_id, is_second_shortener=False, is_third_shortener=False):
     settings = await get_settings(grp_id)
-    
     if is_third_shortener:             
         api, site = settings['api_three'], settings['shortner_three']
     else:
@@ -380,34 +381,12 @@ async def get_shortlink(link, grp_id, is_second_shortener=False, is_third_shorte
             api, site = settings['api_two'], settings['shortner_two']
         else:
             api, site = settings['api'], settings['shortner']
-
-    # Clean up the site string
-    site = site.replace("https://", "").replace("http://", "").strip("/")
-    
-    # Construct the URL for YOUR specific Vercel API
-    api_url = f"https://{site}/api/shorten?api={api}&url={link}"
-
+    shortzy = Shortzy(api, site)
     try:
-        async with aiohttp.ClientSession() as session:
-            async with session.get(api_url) as response:
-                if response.status == 200:
-                    try:
-                        res_json = await response.json()
-                        short_link = res_json.get("shortenedUrl") or res_json.get("shorturl") or res_json.get("short_url")
-                        if short_link:
-                            return short_link
-                        else:
-                            logger.error(f"API worked but didn't return a link. Response: {res_json}")
-                    except Exception as e:
-                        logger.error(f"Failed to parse JSON from shortener: {e}")
-                else:
-                    logger.error(f"Shortener API returned Status Code: {response.status}")
+        link = await shortzy.convert(link)
     except Exception as e:
-        logger.error(f"Failed to connect to shortener API: {e}")
-
-    # Fallback: return original link if API fails so user still gets file
+        link = await shortzy.get_quick_link(link)
     return link
-# ==========================================================
 
 async def get_settings(group_id):
     settings = temp.SETTINGS.get(group_id)
@@ -480,6 +459,7 @@ def generate_settings_text(settings, title, reset_done=False):
 📝 <b>ʟᴏɢ ᴄʜᴀɴɴᴇʟ ɪᴅ</b> - <code>{settings.get("log", "N/A")}</code>
 🚫 <b>ꜰꜱᴜʙ ᴄʜᴀɴɴᴇʟ ɪᴅ</b> - <code>{settings.get("fsub", "N/A")}</code>
 
+
 🎯 <b>ɪᴍᴅʙ ᴛᴇᴍᴘʟᴀᴛᴇ</b> - <code>{settings.get("template", "N/A")}</code>
 
 📂 <b>ꜰɪʟᴇ ᴄᴀᴘᴛɪᴏɴ</b> - <code>{settings.get("caption", "N/A")}</code>
@@ -550,11 +530,13 @@ def extract_user(message: Message) -> Union[int, str]:
             len(message.entities) > 1 and
             message.entities[1].type == enums.MessageEntityType.TEXT_MENTION
         ):
+           
             required_entity = message.entities[1]
             user_id = required_entity.user.id
             user_first_name = required_entity.user.first_name
         else:
             user_id = message.command[1]
+            # don't want to make a request -_-
             user_first_name = user_id
         try:
             user_id = int(user_id)
@@ -593,6 +575,7 @@ def last_online(from_user):
     elif from_user.status == enums.UserStatus.OFFLINE:
         time += from_user.last_online_date.strftime("%a, %d %b %Y, %H:%M:%S")
     return time
+
 
 def split_quotes(text: str) -> List:
     if not any(text.startswith(char) for char in START_CHAR):
@@ -738,6 +721,7 @@ async def log_error(client, error_message):
     except Exception as e:
         print(f"Failed to log error: {e}")
 
+
 def get_time(seconds):
     periods = [(' ᴅᴀʏs', 86400), (' ʜᴏᴜʀ', 3600), (' ᴍɪɴᴜᴛᴇ', 60), (' sᴇᴄᴏɴᴅ', 1)]
     result = ''
@@ -773,6 +757,8 @@ def generate_season_variations(search_raw: str, season_number: int):
         f"{search_raw} season {season_number}",
         f"{search_raw} season {season_number:02}",
     ]
+
+
 
 async def get_seconds(time_string):
     def extract_value_and_unit(ts):
