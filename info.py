@@ -26,8 +26,8 @@ BOT_TOKEN = environ.get('BOT_TOKEN', "")
 # Bot Settings Configuration
 # ============================
 CACHE_TIME = int(environ.get('CACHE_TIME', 300))
-USE_CAPTION_FILTER = bool(environ.get('USE_CAPTION_FILTER', false))
-INDEX_CAPTION = bool(environ.get('SAVE_CAPTION', false))
+USE_CAPTION_FILTER = bool(environ.get('USE_CAPTION_FILTER', False))
+INDEX_CAPTION = bool(environ.get('SAVE_CAPTION', False))
 
 PICS = (environ.get('PICS', 'https://graph.org/file/56b5deb73f3b132e2bb73.jpg https://graph.org/file/5303692652d91d52180c2.jpg https://graph.org/file/425b6f46efc7c6d64105f.jpg https://graph.org/file/876867e761c6c7a29855b.jpg')).split()
 NOR_IMG = environ.get("NOR_IMG", "https://graph.org/file/e20b5fdaf217252964202.jpg")
