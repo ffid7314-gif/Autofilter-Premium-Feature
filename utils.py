@@ -14,6 +14,8 @@ from database.users_chats_db import db
 from bs4 import BeautifulSoup
 import requests
 from shortzy import Shortzy
+import aiohttp
+from urllib.parse import quote
 
 from plugins.Dreamxfutures.Imdbposter import get_movie_detailsx
 
@@ -381,7 +383,23 @@ async def get_shortlink(link, grp_id, is_second_shortener=False, is_third_shorte
             api, site = settings['api_two'], settings['shortner_two']
         else:
             api, site = settings['api'], settings['shortner']
-    shortzy = Shortzy(api, site)
+
+    clean_api = str(api).strip()
+    clean_site = re.sub(r'^https?://', '', str(site).strip()).split('?')[0].rstrip('/')
+    if clean_site.endswith('/api'):
+        clean_site = clean_site[:-4].rstrip('/')
+
+    try:
+        api_url = f"https://{clean_site}/api?api={clean_api}&url={quote(link, safe='')}"
+        async with aiohttp.ClientSession() as session:
+            async with session.get(api_url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                data = await resp.json(content_type=None)
+                if isinstance(data, dict) and data.get("status") == "success" and data.get("shortenedUrl"):
+                    return data["shortenedUrl"]
+    except Exception as e:
+        logger.warning(f"Direct shortener API error ({clean_site}): {e}")
+
+    shortzy = Shortzy(clean_api, clean_site)
     try:
         link = await shortzy.convert(link)
     except Exception as e:
