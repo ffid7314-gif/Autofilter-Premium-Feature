@@ -13,9 +13,8 @@ from typing import List
 from database.users_chats_db import db
 from bs4 import BeautifulSoup
 import requests
-from shortzy import Shortzy
 import aiohttp
-from urllib.parse import quote
+from shortzy import Shortzy
 
 from plugins.Dreamxfutures.Imdbposter import get_movie_detailsx
 
@@ -26,13 +25,11 @@ BTN_URL_REGEX = re.compile(
     r"(\[([^\[]+?)\]\((buttonurl|buttonalert):(?:/{0,2})(.+?)(:same)?\))"
 )
 
-
 imdb = Cinemagoer() 
 BANNED = {}
 SMART_OPEN = '“'
 SMART_CLOSE = '”'
 START_CHAR = ('\'', '"', SMART_OPEN)
-
 
 class temp(object):   
     BANNED_USERS = []
@@ -82,13 +79,10 @@ async def is_req_subscribed(bot, user_id, rqfsub_channels):
             
     return btn
 
-
 async def is_subscribed(bot, user_id, fsub_channels):
     btn = []
-    
     async def check_channel(channel_id):
         try:
-            # No need to get chat object separately
             await bot.get_chat_member(channel_id, user_id)
         except UserNotParticipant:
             try:
@@ -103,11 +97,9 @@ async def is_subscribed(bot, user_id, fsub_channels):
 
     tasks = [check_channel(channel_id) for channel_id in fsub_channels]
     results = await asyncio.gather(*tasks)
-
     for button in results:
         if button:
             btn.append([button])
-            
     return btn
 
 async def is_check_admin(bot, chat_id, user_id):
@@ -169,7 +161,6 @@ async def junk_group(chat_id, message):
         await db.delete_chat(int(chat_id))       
         logging.info(f"{chat_id} - PeerIdInvalid")
         return False, "deleted", f'{e}\n\n'
-    
 
 async def clear_junk(user_id, message):
     try:
@@ -201,10 +192,6 @@ async def get_status(bot_id):
         return False  
 
 async def add_name_to_db(filename):
-    """
-    Helper function to add a filename to the database.
-    """
-    
     return await db.add_name(filename) 
 
 async def get_poster(query, bulk=False, id=False, file=None):
@@ -299,15 +286,9 @@ async def get_poster(query, bulk=False, id=False, file=None):
     }
     
 async def get_posterx(query, bulk=False, id=False, file=None):
-    """
-    Fetches movie details from TMDB using the get_movie_detailsx helper
-    and formats the output to be compatible with the original get_poster function.
-    """
     if not id:
-        # The get_movie_detailsx function handles searching by query string.
         details = await get_movie_detailsx(query, file=file)
     else:
-        # Assumes the 'id' is a TMDB ID or IMDb ID that get_movie_detailsx can handle.
         details = await get_movie_detailsx(query, id=True)
 
     if not details or details.get("error"):
@@ -323,8 +304,6 @@ async def get_posterx(query, bulk=False, id=False, file=None):
     if plot and len(plot) > 800:
         plot = plot[0:800] + "..."
 
-    # --- Mapping TMDB keys to the original IMDb key format ---
-
     def list_to_str(val):
         if isinstance(val, list):
             return ", ".join(str(x) for x in val if x)
@@ -333,7 +312,7 @@ async def get_posterx(query, bulk=False, id=False, file=None):
     return {
         'title': details.get('title'),
         'votes': details.get('votes'),
-        "aka": None,  # Not typically provided by TMDB in this format
+        "aka": None,
         "seasons": details.get('seasons'),
         "box_office": details.get('box_office'),
         'localized_title': details.get('localized_title'),
@@ -349,7 +328,7 @@ async def get_posterx(query, bulk=False, id=False, file=None):
         "producer": list_to_str(details.get("producer")),
         "composer": list_to_str(details.get("composer")),
         "cinematographer": list_to_str(details.get("cinematographer")),
-        "music_team": None, # Not provided by the TMDB API wrapper
+        "music_team": None,
         "distributors": list_to_str(details.get("distributors")),
         'release_date': details.get('release_date'),
         'year': details.get('year'),
@@ -383,23 +362,7 @@ async def get_shortlink(link, grp_id, is_second_shortener=False, is_third_shorte
             api, site = settings['api_two'], settings['shortner_two']
         else:
             api, site = settings['api'], settings['shortner']
-
-    clean_api = str(api).strip()
-    clean_site = re.sub(r'^https?://', '', str(site).strip()).split('?')[0].rstrip('/')
-    if clean_site.endswith('/api'):
-        clean_site = clean_site[:-4].rstrip('/')
-
-    try:
-        api_url = f"https://{clean_site}/api?api={clean_api}&url={quote(link, safe='')}"
-        async with aiohttp.ClientSession() as session:
-            async with session.get(api_url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
-                data = await resp.json(content_type=None)
-                if isinstance(data, dict) and data.get("status") == "success" and data.get("shortenedUrl"):
-                    return data["shortenedUrl"]
-    except Exception as e:
-        logger.warning(f"Direct shortener API error ({clean_site}): {e}")
-
-    shortzy = Shortzy(clean_api, clean_site)
+    shortzy = Shortzy(api, site)
     try:
         link = await shortzy.convert(link)
     except Exception as e:
@@ -477,7 +440,6 @@ def generate_settings_text(settings, title, reset_done=False):
 📝 <b>ʟᴏɢ ᴄʜᴀɴɴᴇʟ ɪᴅ</b> - <code>{settings.get("log", "N/A")}</code>
 🚫 <b>ꜰꜱᴜʙ ᴄʜᴀɴɴᴇʟ ɪᴅ</b> - <code>{settings.get("fsub", "N/A")}</code>
 
-
 🎯 <b>ɪᴍᴅʙ ᴛᴇᴍᴘʟᴀᴛᴇ</b> - <code>{settings.get("template", "N/A")}</code>
 
 📂 <b>ꜰɪʟᴇ ᴄᴀᴘᴛɪᴏɴ</b> - <code>{settings.get("caption", "N/A")}</code>
@@ -548,13 +510,11 @@ def extract_user(message: Message) -> Union[int, str]:
             len(message.entities) > 1 and
             message.entities[1].type == enums.MessageEntityType.TEXT_MENTION
         ):
-           
             required_entity = message.entities[1]
             user_id = required_entity.user.id
             user_first_name = required_entity.user.first_name
         else:
             user_id = message.command[1]
-            # don't want to make a request -_-
             user_first_name = user_id
         try:
             user_id = int(user_id)
@@ -593,7 +553,6 @@ def last_online(from_user):
     elif from_user.status == enums.UserStatus.OFFLINE:
         time += from_user.last_online_date.strftime("%a, %d %b %Y, %H:%M:%S")
     return time
-
 
 def split_quotes(text: str) -> List:
     if not any(text.startswith(char) for char in START_CHAR):
@@ -739,7 +698,6 @@ async def log_error(client, error_message):
     except Exception as e:
         print(f"Failed to log error: {e}")
 
-
 def get_time(seconds):
     periods = [(' ᴅᴀʏs', 86400), (' ʜᴏᴜʀ', 3600), (' ᴍɪɴᴜᴛᴇ', 60), (' sᴇᴄᴏɴᴅ', 1)]
     result = ''
@@ -775,8 +733,6 @@ def generate_season_variations(search_raw: str, season_number: int):
         f"{search_raw} season {season_number}",
         f"{search_raw} season {season_number:02}",
     ]
-
-
 
 async def get_seconds(time_string):
     def extract_value_and_unit(ts):
@@ -840,14 +796,14 @@ async def get_cap(settings, remaining_seconds, files, query, total_results, sear
                 cap = IMDB_CAP
                 cap += "\n\n<u>Your Requested Files Are Here</u>\n\n</b>"
                 for idx, file in enumerate(files, start=offset + 1):
-                        cap += (
-                            f"<b>{idx}. "
-                            f"<a href='https://telegram.me/{temp.U_NAME}"
-                            f"?start=file_{query.message.chat.id}_{file.file_id}'>"
-                            f"[{get_size(file.file_size)}] "
-                            f"{clean_filename(file.file_name)}\n\n"
-                            f"</a></b>"
-                        )
+                    cap += (
+                        f"<b>{idx}. "
+                        f"<a href='https://telegram.me/{temp.U_NAME}"
+                        f"?start=file_{query.message.chat.id}_{file.file_id}'>"
+                        f"[{get_size(file.file_size)}] "
+                        f"{clean_filename(file.file_name)}\n\n"
+                        f"</a></b>"
+                    )
             else:
                 if settings["imdb"]:
                     imdb = await get_posterx(search, file=(files[0]).file_name) if TMDB_ON_SEARCH else await get_poster(search, file=(files[0]).file_name)
@@ -856,7 +812,7 @@ async def get_cap(settings, remaining_seconds, files, query, total_results, sear
                 if imdb:
                     TEMPLATE = script.IMDB_TEMPLATE_TXT
                     cap = TEMPLATE.format(
-                        query=search, 
+                        query=search,
                         title=imdb['title'],
                         votes=imdb['votes'],
                         aka=imdb["aka"],
@@ -886,8 +842,7 @@ async def get_cap(settings, remaining_seconds, files, query, total_results, sear
                         url=imdb['url'],
                         **locals()
                     )
-                    
-                    for idx, file in enumerate(files, start=offset+1):
+                    for idx, file in enumerate(files, start=offset + 1):
                         cap += (
                             f"<b>{idx}. "
                             f"<a href='https://telegram.me/{temp.U_NAME}"
@@ -907,12 +862,12 @@ async def get_cap(settings, remaining_seconds, files, query, total_results, sear
                     else:
                         cap = (
                             f"<b>🏷 ᴛɪᴛʟᴇ : <code>{search}</code>\n"
-                            f"🧱 ᴛᴏᴛᴀʟ ꜰɪʟᴇꜱ : <code>{total_results}</code>\n"
+                            f"🧱 ᴛᴏᴛᴀʟ ꜰɪʟᴇs : <code>{total_results}</code>\n"
                             f"⏰ ʀᴇsᴜʟᴛ ɪɴ : <code>{remaining_seconds} Sᴇᴄᴏɴᴅs</code>\n\n"
                             f"📝 ʀᴇǫᴜᴇsᴛᴇᴅ ʙʏ : {query.from_user.mention}\n"
                             f"⚜️ ᴘᴏᴡᴇʀᴇᴅ ʙʏ :⚡ {query.message.chat.title or temp.B_LINK or 'ᴅʀᴇᴀᴍxʙᴏᴛᴢ'}\n</b>"
                         )
-                    cap += "\n\n<u>Your Requested Files Are Here</u> \n\n</b>"
+                    cap += "\n\n<u>Your Requested Files Are Here</u>\n\n</b>"
                     for idx, file in enumerate(files, start=offset + 1):
                         cap += (
                             f"<b>{idx}. "
@@ -922,7 +877,6 @@ async def get_cap(settings, remaining_seconds, files, query, total_results, sear
                             f"{clean_filename(file.file_name)}\n\n"
                             f"</a></b>"
                         )
-
         else:
             if ULTRA_FAST_MODE:
                 cap = (
@@ -933,22 +887,21 @@ async def get_cap(settings, remaining_seconds, files, query, total_results, sear
             else:
                 cap = (
                     f"<b>🏷 ᴛɪᴛʟᴇ : <code>{search}</code>\n"
-                    f"🧱 ᴛᴏᴛᴀʟ ꜰɪʟᴇꜱ : <code>{total_results}</code>\n"
+                    f"🧱 ᴛᴏᴛᴀʟ ꜰɪʟᴇs : <code>{total_results}</code>\n"
                     f"⏰ ʀᴇsᴜʟᴛ ɪɴ : <code>{remaining_seconds} Sᴇᴄᴏɴᴅs</code>\n\n"
                     f"📝 ʀᴇǫᴜᴇsᴛᴇᴅ ʙʏ : {query.from_user.mention}\n"
                     f"⚜️ ᴘᴏᴡᴇʀᴇᴅ ʙʏ : ⚡ {query.message.chat.title or temp.B_LINK or 'ᴅʀᴇᴀᴍxʙᴏᴛᴢ'}\n</b>"
                 )
-
             cap += "\n\n<u>Your Requested Files Are Here</u>\n\n</b>"
-            for idx, file in enumerate(files, start=offset):
-                        cap += (
-                            f"<b>{idx}. "
-                            f"<a href='https://telegram.me/{temp.U_NAME}"
-                            f"?start=file_{query.message.chat.id}_{file.file_id}'>"
-                            f"[{get_size(file.file_size)}] "
-                            f"{clean_filename(file.file_name)}\n\n"
-                            f"</a></b>"
-                        )
+            for idx, file in enumerate(files, start=offset + 1):
+                cap += (
+                    f"<b>{idx}. "
+                    f"<a href='https://telegram.me/{temp.U_NAME}"
+                    f"?start=file_{query.message.chat.id}_{file.file_id}'>"
+                    f"[{get_size(file.file_size)}] "
+                    f"{clean_filename(file.file_name)}\n\n"
+                    f"</a></b>"
+                )
         return cap
     except Exception as e:
         logging.error(f"Error in get_cap: {e}")
