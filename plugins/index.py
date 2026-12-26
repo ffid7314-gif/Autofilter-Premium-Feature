@@ -111,6 +111,68 @@ async def send_for_index(bot, message):
     await message.reply('ThankYou For the Contribution, Wait For My Moderators to verify the files.')
 
 
+# ---- NEW: Direct bulk index command (no confirmation button, no repeated prompts) ----
+@Client.on_message(filters.command("bulkindex") & filters.user(ADMINS) & filters.private)
+async def bulk_index_command(bot, message):
+    if lock.locked():
+        return await message.reply("⏳ Another indexing is already running. Wait for it to finish.")
+    args = message.text.split()
+    if len(args) < 2:
+        return await message.reply(
+            "Usage:\n"
+            "<code>/bulkindex https://t.me/yourchannel/439</code>\n"
+            "or\n"
+            "<code>/bulkindex -1005810263605 439</code>"
+        )
+    # Parse link or chat id + last id
+    if len(args) == 2 and ("t.me/" in args[1] or "telegram.me/" in args[1]):
+        regex = re.compile(r"(https://)?(t\.me/|telegram\.me/|telegram\.dog/)(c/)?(\d+|[a-zA-Z_0-9]+)/(\d+)$")
+        match = regex.match(args[1])
+        if not match:
+            return await message.reply("Invalid link format.")
+        chat_id = match.group(4)
+        last_msg_id = int(match.group(5))
+        if chat_id.isnumeric():
+            chat_id = int("-100" + chat_id)
+    elif len(args) == 3:
+        chat_id = args[1]
+        try:
+            last_msg_id = int(args[2])
+        except ValueError:
+            return await message.reply("Last message ID must be an integer.")
+        if chat_id.lstrip('-').isdigit():
+            chat_id = int(chat_id)
+    else:
+        return await message.reply("Invalid arguments. Use a link or chat_id + last_id.")
+
+    # Validate access
+    try:
+        await bot.get_chat(chat_id)
+    except ChannelInvalid:
+        return await message.reply("Make me admin in that private channel/group first.")
+    except (UsernameInvalid, UsernameNotModified):
+        return await message.reply("Invalid channel username.")
+    except Exception as e:
+        return await message.reply(f"Error: {e}")
+
+    try:
+        k = await bot.get_messages(chat_id, last_msg_id)
+    except Exception:
+        return await message.reply("I need to be admin in the channel to read messages.")
+    if k.empty:
+        return await message.reply("Message not found or I'm not admin.")
+
+    # Start indexing immediately with a single progress message
+    status_msg = await message.reply(
+        "🚀 Starting Bulk Indexing...",
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton('Cancel', callback_data='index_cancel')]])
+    )
+    try:
+        await index_files_to_db(last_msg_id, chat_id, status_msg, bot)
+    except Exception as e:
+        await status_msg.edit(f"❌ Error: <code>{e}</code>")
+
+
 @Client.on_message(filters.command('setskip') & filters.user(ADMINS))
 async def set_skip_number(bot, message):
     if ' ' in message.text:
@@ -124,11 +186,12 @@ async def set_skip_number(bot, message):
     else:
         await message.reply("Give me a skip number")
 
+
 def get_progress_bar(percent, length=10):
-    """Creates an emoji-based progress bar."""
     filled = int(length * percent / 100)
     unfilled = length - filled
     return '🟩' * filled + '⬜️' * unfilled
+
 
 async def index_files_to_db(lst_msg_id, chat, msg, bot):
     total_files = 0
@@ -254,4 +317,3 @@ async def index_files_to_db(lst_msg_id, chat, msg, bot):
                 f"❌ Error: <code>{e}</code>",
                 reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton('Close', callback_data='close_data')]])
             )
-
