@@ -51,7 +51,7 @@ async def index_files(bot, query):
     await index_files_to_db(int(lst_msg_id), chat, msg, bot)
 
 
-@Client.on_message((filters.forwarded | (filters.regex(r"(https://)?(t\.me/|telegram\.me/|telegram\.dog/)(c/)?(\d+|[a-zA-Z_0-9]+)/(\d+)$")) & filters.text ) & filters.private & filters.incoming)
+@Client.on_message((filters.forwarded | (filters.regex(r"(https://)?(t\.me/|telegram\.me/|telegram\.dog/)(c/)?(\d+|[a-zA-Z_0-9]+)/(\d+)$")) & filters.text) & filters.private & filters.incoming)
 async def send_for_index(bot, message):
     if message.text:
         regex = re.compile(r"(https://)?(t\.me/|telegram\.me/|telegram\.dog/)(c/)?(\d+|[a-zA-Z_0-9]+)/(\d+)$")
@@ -61,7 +61,7 @@ async def send_for_index(bot, message):
         chat_id = match.group(4)
         last_msg_id = int(match.group(5))
         if chat_id.isnumeric():
-            chat_id  = int(("-100" + chat_id))
+            chat_id = int(("-100" + chat_id))
     elif message.forward_from_chat and message.forward_from_chat.type == enums.ChatType.CHANNEL:
         last_msg_id = message.forward_from_message_id
         chat_id = message.forward_from_chat.username or message.forward_from_chat.id
@@ -111,7 +111,6 @@ async def send_for_index(bot, message):
     await message.reply('ThankYou For the Contribution, Wait For My Moderators to verify the files.')
 
 
-# ---- NEW: Direct bulk index command (no confirmation button, no repeated prompts) ----
 @Client.on_message(filters.command("bulkindex") & filters.user(ADMINS) & filters.private)
 async def bulk_index_command(bot, message):
     if lock.locked():
@@ -124,7 +123,6 @@ async def bulk_index_command(bot, message):
             "or\n"
             "<code>/bulkindex -1005810263605 439</code>"
         )
-    # Parse link or chat id + last id
     if len(args) == 2 and ("t.me/" in args[1] or "telegram.me/" in args[1]):
         regex = re.compile(r"(https://)?(t\.me/|telegram\.me/|telegram\.dog/)(c/)?(\d+|[a-zA-Z_0-9]+)/(\d+)$")
         match = regex.match(args[1])
@@ -143,9 +141,8 @@ async def bulk_index_command(bot, message):
         if chat_id.lstrip('-').isdigit():
             chat_id = int(chat_id)
     else:
-        return await message.reply("Invalid arguments. Use a link or chat_id + last_id.")
+        return await message.reply("Invalid arguments.")
 
-    # Validate access
     try:
         await bot.get_chat(chat_id)
     except ChannelInvalid:
@@ -162,7 +159,6 @@ async def bulk_index_command(bot, message):
     if k.empty:
         return await message.reply("Message not found or I'm not admin.")
 
-    # Start indexing immediately with a single progress message
     status_msg = await message.reply(
         "🚀 Starting Bulk Indexing...",
         reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton('Cancel', callback_data='index_cancel')]])
@@ -259,7 +255,6 @@ async def index_files_to_db(lst_msg_id, chat, msg, bot):
                         media.file_type = message.media.value
                         media.caption = message.caption
                         save_tasks.append(save_file(media))
-
                     except Exception:
                         errors += 1
                         continue
@@ -279,7 +274,7 @@ async def index_files_to_db(lst_msg_id, chat, msg, bot):
                 batch_times.append(batch_time)
                 elapsed = time.time() - start_time
                 progress = current - temp.CURRENT
-                percentage = (progress / total_fetch) * 100
+                percentage = (progress / total_fetch) * 100 if total_fetch > 0 else 100
                 avg_batch_time = sum(batch_times) / len(batch_times) if batch_times else 1
                 eta = (total_fetch - progress) / BATCH_SIZE * avg_batch_time
                 progress_bar = get_progress_bar(int(percentage))
